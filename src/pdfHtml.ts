@@ -19,6 +19,7 @@ p{text-align:center;padding:0 14px}
 </div><div id="paper"><p role="status">Abriendo PDF…</p></div>
 <script type="module">
 const paper = document.querySelector('#paper');
+async function openPdf() {
 try {
   const script = code => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   const pdfjs = await import(script(${literal(library)}));
@@ -67,5 +68,7 @@ try {
 } catch {
   paper.innerHTML = '<p role="alert">No se pudo mostrar el PDF. Usa el botón de compartir o descargar para abrir el original.</p>';
 }
+}
+void openPdf();
 </script></body></html>`;
 }

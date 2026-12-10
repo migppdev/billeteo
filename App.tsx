@@ -1,14 +1,14 @@
 import '@expo/metro-runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, Manrope_400Regular, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
 import { getDocumentAsync, type DocumentPickerAsset } from 'expo-document-picker';
 import { randomUUID } from 'expo-crypto';
 import { CalendarDays, Download, FileText, LockKeyhole, PencilLine, Plus, Search, Share2, Ticket, Trash2, X } from 'lucide-react-native';
 import Calendar from './src/Calendar';
+import FeaturedTicket from './src/FeaturedTicket';
 import PdfPane from './src/PdfPane';
 import TicketCard from './src/TicketCard';
 import TicketEditor from './src/TicketEditor';
@@ -63,7 +63,8 @@ function Wallet() {
   const wide = width >= 850;
   const [ready] = useFonts({ Manrope: Manrope_400Regular, ManropeMedium: Manrope_600SemiBold,
     ManropeBold: Manrope_700Bold, ManropeHeavy: Manrope_800ExtraBold });
-  const [today, setToday] = useState(() => dateKey(new Date()));
+  const [now, setNow] = useState(() => new Date());
+  const today = dateKey(now);
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(() => parseDate(today));
   const [tab, setTab] = useState<Tab>('calendar');
@@ -91,7 +92,7 @@ function Wallet() {
       setDemo(!hidden && saved.length === 0);
     }).catch(() => setMessage('No se pudo abrir la cartera de este dispositivo.'))
       .finally(() => setLoaded(true));
-    const refresh = () => setToday(dateKey(new Date()));
+    const refresh = () => setNow(new Date());
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
     const timer = setInterval(refresh, 60_000);
     return () => { subscription.remove(); clearInterval(timer); };
@@ -104,6 +105,12 @@ function Wallet() {
     return result;
   }, [available]);
   const departures = available.filter(ticket => ticket.date === selected);
+  const todayTickets = available.filter(ticket => ticket.date === today);
+  const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const featured = todayTickets.find(ticket => ticket.time && ticket.time >= nowTime)
+    || todayTickets.find(ticket => !ticket.time)
+    || todayTickets[todayTickets.length - 1]
+    || available.find(ticket => ticket.date > today);
   const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const matching = available.filter(ticket =>
     normalize([ticket.origin, ticket.destination, ticket.name, ticket.operator, ticket.fileName].join(' ')).includes(normalize(query.trim())));
@@ -210,22 +217,13 @@ function Wallet() {
         <IconButton icon={X} label="Cerrar aviso" onPress={() => setMessage('')} /></View>}
 
       {tab === 'calendar' ? <>
-        <View style={[s.hero, !wide && s.heroMobile]}>
-          <Image source={require('./assets/tren.webp')} style={[s.heroImage, !wide && { width: '100%' }]} resizeMode="cover" accessible={false} />
-          <LinearGradient colors={wide ? ['#102744', '#102744', '#102744B8', '#10274400'] : ['#102744', '#102744F2', '#10274465']}
-            locations={wide ? [0, 0.36, 0.63, 1] : [0, 0.43, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
-          <View style={s.heroText}>
-            <View style={s.heroDate}><CalendarDays size={16} color={color.green} />
-              <Copy weight="bold" style={{ color: '#e5f7c7', fontSize: 13 }}>{capitalize(dayLabel.format(parseDate(today)))}</Copy></View>
-            <Copy weight="heavy" accessibilityRole="header" style={[s.heroTitle, !wide && s.heroTitleMobile]}>Tus billetes,{'\n'}siempre a mano.</Copy>
-            <Copy weight="medium" style={[s.heroBody, !wide && { fontSize: 14, maxWidth: 250 }]}>Organiza y encuentra tus viajes en un solo lugar.</Copy>
-          </View>
-        </View>
+        <FeaturedTicket ticket={featured} {...{ today, wide, loaded }}
+          onOpen={ticket => show({ type: 'detail', ticket })} onAdd={() => void pick()} />
 
         <View style={[s.board, wide && s.boardWide]} onLayout={event => { boardY.current = event.nativeEvent.layout.y; }}>
           <View style={wide && { flex: 0.94, minWidth: 0 }}>
             <Calendar {...{ month, selected, today, counts }} onMonth={setMonth}
-              onDay={day => selectDay(day, true)} onToday={() => selectDay(parseDate(today))} />
+              onDay={day => selectDay(day, true)} onToday={() => selectDay(parseDate(today), true)} />
           </View>
           <View style={[s.agenda, wide && { flex: 1.15, minWidth: 0 }]} onLayout={event => { agendaY.current = event.nativeEvent.layout.y; }}>
             <View style={s.agendaHead}>
@@ -233,7 +231,7 @@ function Wallet() {
                 <View style={s.smallIcon}><Ticket size={20} color={color.dark} /></View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Copy accessibilityRole="header" weight="heavy" style={s.heading}>Billetes del día</Copy>
-                  <Copy weight="medium" style={s.subheading}>{capitalize(dayLabel.format(parseDate(selected)))}</Copy>
+                  <Copy weight="medium" accessibilityLiveRegion="polite" style={s.subheading}>{capitalize(dayLabel.format(parseDate(selected)))}</Copy>
                 </View>
               </View>
               <Pill green={departures.length > 0}>{departures.length} {departures.length === 1 ? 'billete' : 'billetes'}</Pill>
@@ -345,16 +343,6 @@ const s = StyleSheet.create({
   bottom: { borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.white, paddingVertical: 7 },
   content: { alignSelf: 'center', width: '100%', maxWidth: 1216, paddingHorizontal: 32, paddingTop: 32, paddingBottom: 8, gap: 25 },
   contentMobile: { paddingTop: 16, paddingHorizontal: 15, paddingBottom: 9, gap: 16 },
-  hero: { position: 'relative', minHeight: 265, overflow: 'hidden', borderRadius: 23, justifyContent: 'center',
-    backgroundColor: color.dark },
-  heroMobile: { minHeight: 203, borderRadius: 17 },
-  heroImage: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '65%', height: '100%' },
-  heroText: { paddingHorizontal: '4.4%', paddingVertical: 23, gap: 8, alignItems: 'flex-start' },
-  heroDate: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF1A',
-    borderWidth: 1, borderColor: '#FFFFFF28', paddingVertical: 6, paddingHorizontal: 9, borderRadius: 9 },
-  heroTitle: { color: color.white, fontSize: 53, lineHeight: 58, letterSpacing: -2.35 },
-  heroTitleMobile: { fontSize: 36, lineHeight: 39, letterSpacing: -1.5 },
-  heroBody: { color: '#edf3fa', fontSize: 17, maxWidth: 410 },
   board: { gap: 16 },
   boardWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
   agenda: { padding: 18, borderRadius: 20, borderWidth: 1, borderColor: color.line, backgroundColor: color.white, gap: 11 },

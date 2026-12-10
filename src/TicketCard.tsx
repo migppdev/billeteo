@@ -7,6 +7,8 @@ export default function TicketCard({ ticket, onOpen }: { ticket: Ticket; onOpen:
   const isTrain = ticket.transport === 'train';
   const Icon = isTrain ? TramFront : ticket.transport === 'bus' ? BusFront : TicketIcon;
   const hasRoute = !!(ticket.origin && ticket.destination);
+  const transport = ticket.transport === 'other' ? ticket.operator :
+    [transportNames[ticket.transport], ticket.operator].filter(Boolean).join(' · ');
   return <Pressable onPress={onOpen} accessibilityRole="button"
     accessibilityLabel={`${ticket.example ? 'Billete de ejemplo: ' : 'Ver billete: '}${ticketTitle(ticket)}${ticket.time ? `, ${ticket.time}` : ''}`}
     style={({ pressed }) => [s.ticket, pressed && { backgroundColor: color.softer }]}>
@@ -14,7 +16,7 @@ export default function TicketCard({ ticket, onOpen }: { ticket: Ticket; onOpen:
       <Icon color={isTrain ? '#264e83' : '#46703b'} size={23} strokeWidth={2} />
     </View>
     <View style={s.info}>
-      <Copy weight="bold" style={s.operator}>{[transportNames[ticket.transport], ticket.operator].filter(Boolean).join(' · ')}</Copy>
+      {!!transport && <Copy weight="bold" style={s.operator}>{transport}</Copy>}
       {hasRoute ? <View style={s.route}>
         <Copy weight="heavy" style={s.place}>{ticket.origin}</Copy>
         <ArrowRight size={15} strokeWidth={2.2} color={color.muted} />

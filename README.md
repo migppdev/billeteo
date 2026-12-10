@@ -2,6 +2,8 @@
 
 Cartera personal de billetes de transporte para Android y iOS, desarrollada en React Native con Expo. Incluye una vista web del mismo proyecto.
 
+Al abrir la app puedes consultar con un toque el billete destacado de hoy o el próximo. Cuando seleccionas una fecha, la app muestra sus billetes junto al calendario o desplaza la pantalla hasta ellos en móviles.
+
 1. Selecciona una fecha del calendario y pulsa **Añadir PDF**.
 2. Elige el archivo y pulsa **Guardar**. La fecha ya está seleccionada y el nombre se toma del archivo si lo dejas vacío.
 3. Pulsa otro día para consultar sus billetes. Cada fecha admite varios PDF. Abre un billete para ver el original, editar sus datos o compartirlo.
