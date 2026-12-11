@@ -1,29 +1,47 @@
 # Billeteo
 
-Cartera personal de billetes de transporte para Android y iOS, desarrollada en React Native con Expo. Incluye una vista web del mismo proyecto.
+Billeteo es una cartera personal de billetes de transporte. Guarda tus PDF en un calendario y abre con un toque el billete de hoy o el próximo.
 
-Al abrir la app puedes consultar con un toque el billete destacado de hoy o el próximo. Cuando seleccionas una fecha, la app muestra sus billetes junto al calendario o desplaza la pantalla hasta ellos en móviles.
+Esta primera beta está disponible para Android. El proyecto está desarrollado con Expo, React Native y TypeScript e incluye una vista web.
 
-1. Selecciona una fecha del calendario y pulsa **Añadir PDF**.
-2. Elige el archivo y pulsa **Guardar**. La fecha ya está seleccionada y el nombre se toma del archivo si lo dejas vacío.
-3. Pulsa otro día para consultar sus billetes. Cada fecha admite varios PDF. Abre un billete para ver el original, editar sus datos o compartirlo.
+## Instalar la beta
 
-**Más detalles** permite añadir un nombre, el tipo de transporte, el trayecto, la hora y la compañía. Los billetes de ejemplo se pueden quitar desde el inicio y también desaparecen al guardar el primer billete real.
+La beta requiere **Android 7.0 o posterior** y un dispositivo ARM de 32 o 64 bits. Descarga y abre el archivo `Billeteo-1.0.0-release.apk` desde tu teléfono. Si Android te lo pide, permite instalar desde la aplicación que descargó el archivo. El APK incluye todo lo necesario para abrir Billeteo sin Expo Go. [Descargar Android Beta 1](https://github.com/migppdev/billeteo/releases/tag/v1.0.0-beta.1)
 
-Los PDF y sus datos se guardan en el dispositivo. En las apps móviles se pueden consultar sin conexión. La vista web guarda los archivos en el almacenamiento del navegador.
+## Guardar y consultar billetes
 
-## Ejecutar el proyecto
+1. Selecciona la fecha del viaje y pulsa **Añadir PDF**.
+2. Elige el archivo y pulsa **Guardar**. La app usa el día seleccionado y toma el nombre del archivo si dejas vacío el campo de nombre.
+3. Toca cualquier fecha para consultar sus billetes. Puedes guardar varios en un día, por ejemplo, ida y vuelta.
 
-Con Node.js y npm:
+En **Más detalles** puedes añadir el trayecto, la hora, la compañía y el tipo de transporte. Desde **Mis billetes** puedes buscar un viaje. Al abrir un billete puedes consultar el PDF, compartirlo o editar sus datos.
+
+<img src="docs/calendario.png" alt="Vista web en pantalla móvil con el billete de ejemplo destacado y el calendario de Billeteo" width="300">
+
+*Vista web a tamaño móvil con billetes de ejemplo.*
+
+## Almacenamiento y privacidad
+
+Billeteo guarda los PDF y sus datos en el dispositivo. En la vista web usa el almacenamiento del navegador. La app funciona sin una cuenta propia y, en el móvil, puedes consultar los PDF guardados sin conexión. Si desinstalas la app o borras sus datos, puedes perder los billetes guardados.
+
+## Estado de la beta
+
+Se verificaron el calendario, la importación de PDF y la persistencia en la vista web. También se generó el APK de producción y se comprobó su firma. La instalación y el flujo completo en teléfonos Android físicos quedan pendientes de validar. iOS está configurado como plataforma del proyecto y todavía no tiene una compilación publicada.
+
+Si encuentras un fallo, incluye la versión de Billeteo, el modelo del teléfono, la versión de Android y los pasos para reproducirlo. Usa archivos de ejemplo o redacta los datos de cualquier captura que adjuntes. [Reportar un fallo](https://github.com/migppdev/billeteo/issues/new)
+
+## Desarrollo
+
+Usa Node.js 24 LTS (24.3 o posterior) y npm.
 
 ```sh
 npm ci
 npm run typecheck
-npm start
+npm run web
 ```
 
-En Android, abre el proyecto con el código QR de Expo Go o conecta un emulador y ejecuta `npm run android`. Para probar la vista web, ejecuta `npm run web`. `npm run build:android-bundle` exporta el paquete JavaScript de Android. Para generar una aplicación Android con el SDK local se puede usar `npx expo run:android`.
+Para iniciar el proyecto con el SDK 58 de Expo, ejecuta `npm start`. Con Expo Go compatible y un emulador Android en ejecución, puedes usar `npm run android`. Para compilar y ejecutar una app nativa local, instala el SDK de Android y ejecuta `npx expo run:android`.
 
-## Compilación iOS en la nube
+Los perfiles de compilación de EAS están en `eas.json`. La primera beta de Android se compiló y se firmó localmente. Conserva la clave de firma fuera del repositorio para poder distribuir actualizaciones compatibles.
 
-El proyecto incluye la configuración de EAS Build. Cuando se decida distribuir la app, habrá que vincularla a la cuenta Expo correspondiente y revisar el identificador de aplicación y la firma de Apple. EAS puede compilar iOS sin que tengas un Mac. La compilación y publicación quedan pendientes de autorización antes de incurrir en cualquier coste.
+Consulta el archivo [LICENSE](LICENSE).

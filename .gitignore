@@ -41,3 +41,11 @@ yarn-error.*
 /android
 
 /src/pdfAssets.generated.ts
+
+# Credenciales y artefactos de distribución
+.env
+.env.*
+!.env.example
+*.keystore
+*.apk
+*.aab
