@@ -10,8 +10,8 @@ export function pdfHtml(file: string) {
 *{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f3f6;color:#15263b;font:16px system-ui}
 #bar{flex:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;background:#fff;border-bottom:1px solid #e1e7e6}
 button{color:#15263b;font:600 14px system-ui;background:#fff;border:1px solid #d5dfe6;border-radius:8px;min-height:44px;padding:0 10px}button:disabled{opacity:.42}
-#paper{flex:1;min-height:0;overflow:auto;padding:8px;touch-action:pan-x pan-y}
-#page-box{position:relative;margin:0 auto;background:#fff;box-shadow:0 2px 6px #0001;overflow:hidden}canvas{position:absolute;display:block}
+#paper{flex:1;min-height:0;overflow:auto;padding:8px;touch-action:none}
+#page-box{position:relative;margin:0 auto;background:#fff;box-shadow:0 2px 6px #0001;overflow:hidden}canvas{position:absolute;display:block;transform-origin:top left}
 p{text-align:center;padding:0 14px}
 </style>
 <body><div id="bar" hidden style="display:none">
@@ -53,7 +53,8 @@ async function openPdf() {
     let frame = 0;
     let pending;
     let painted;
-    let pinch;
+    let displayed;
+    let touchGesture;
 
     function visibleArea() {
       const area = paper.getBoundingClientRect();
@@ -108,6 +109,7 @@ async function openPdf() {
         if (pending !== request) return;
         pending = undefined;
         painted = region;
+        displayed = { canvas, region, scale: displayScale };
         pageBox.replaceChildren(canvas);
         scheduleRender();
       }).catch(() => {
@@ -119,6 +121,12 @@ async function openPdf() {
 
     function scheduleRender() {
       if (!frame) frame = requestAnimationFrame(renderVisible);
+    }
+
+    function moveAnchor(anchor) {
+      const bounds = pageBox.getBoundingClientRect();
+      paper.scrollLeft += bounds.left + anchor.x * displayScale - anchor.screenX;
+      paper.scrollTop += bounds.top + anchor.y * displayScale - anchor.screenY;
     }
 
     function layout(anchor) {
@@ -133,12 +141,14 @@ async function openPdf() {
       pending?.task.cancel();
       pending = undefined;
       painted = undefined;
-      pageBox.replaceChildren();
-      if (anchor) {
-        const bounds = pageBox.getBoundingClientRect();
-        paper.scrollLeft += bounds.left + anchor.x * displayScale - anchor.screenX;
-        paper.scrollTop += bounds.top + anchor.y * displayScale - anchor.screenY;
+      if (displayed) {
+        // Keep a preview under the fingers until the sharp render arrives.
+        const factor = displayScale / displayed.scale;
+        displayed.canvas.style.left = displayed.region.left * factor + 'px';
+        displayed.canvas.style.top = displayed.region.top * factor + 'px';
+        displayed.canvas.style.transform = 'scale(' + factor + ')';
       }
+      if (anchor) moveAnchor(anchor);
       scheduleRender();
     }
 
@@ -154,6 +164,9 @@ async function openPdf() {
       page = undefined;
       pending?.task.cancel();
       pending = undefined;
+      displayed = undefined;
+      touchGesture = undefined;
+      pageBox.replaceChildren();
       previous.disabled = number <= 1;
       next.disabled = number >= pdf.numPages;
       pageNumber.textContent = number + ' / ' + pdf.numPages;
@@ -188,7 +201,7 @@ async function openPdf() {
       zoomLabel.textContent = Math.round(zoom * 100) + ' %';
     }
 
-    function gesture(touches) {
+    function pinchGeometry(touches) {
       const [a, b] = touches;
       return {
         distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
@@ -197,19 +210,42 @@ async function openPdf() {
       };
     }
 
-    paper.addEventListener('touchstart', event => {
-      if (!page || event.touches.length !== 2) return;
-      const { distance, screenX, screenY } = gesture(event.touches);
-      if (distance) pinch = { distance, zoom, anchor: pointOnPage(screenX, screenY) };
-    }, { passive: true });
+    function resetTouch(event) {
+      touchGesture = undefined;
+      if (!page) return;
+
+      if (event.touches.length === 1) {
+        const [finger] = event.touches;
+        touchGesture = { kind: 'pan', x: finger.clientX, y: finger.clientY };
+      } else if (event.touches.length === 2) {
+        const { distance, screenX, screenY } = pinchGeometry(event.touches);
+        if (distance) {
+          touchGesture = { kind: 'pinch', distance, zoom, anchor: pointOnPage(screenX, screenY) };
+        }
+      }
+    }
+
+    // Own both the pan and the pinch so Android cannot take over a drag before the second finger lands.
+    paper.addEventListener('touchstart', resetTouch, { passive: true });
+    paper.addEventListener('touchend', resetTouch, { passive: true });
+    paper.addEventListener('touchcancel', () => { touchGesture = undefined; });
     paper.addEventListener('touchmove', event => {
-      if (!pinch || event.touches.length !== 2) return;
+      if (!touchGesture || !page) return;
       if (event.cancelable) event.preventDefault();
-      const { distance, screenX, screenY } = gesture(event.touches);
-      setZoom(pinch.zoom * distance / pinch.distance, { ...pinch.anchor, screenX, screenY });
+
+      if (touchGesture.kind === 'pan' && event.touches.length === 1) {
+        const [finger] = event.touches;
+        paper.scrollLeft += touchGesture.x - finger.clientX;
+        paper.scrollTop += touchGesture.y - finger.clientY;
+        touchGesture = { kind: 'pan', x: finger.clientX, y: finger.clientY };
+      } else if (touchGesture.kind === 'pinch' && event.touches.length === 2) {
+        const { distance, screenX, screenY } = pinchGeometry(event.touches);
+        const anchor = { ...touchGesture.anchor, screenX, screenY };
+        const before = zoom;
+        setZoom(touchGesture.zoom * distance / touchGesture.distance, anchor);
+        if (before === zoom) moveAnchor(anchor);
+      }
     }, { passive: false });
-    paper.addEventListener('touchend', () => { pinch = undefined; });
-    paper.addEventListener('touchcancel', () => { pinch = undefined; });
     paper.addEventListener('scroll', scheduleRender, { passive: true });
 
     previous.onclick = () => { if (number > 1) openPage(number - 1).catch(showError); };

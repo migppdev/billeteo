@@ -6,7 +6,7 @@ La beta está disponible para Android. El proyecto está desarrollado con Expo, 
 
 ## Instalar la beta
 
-La beta requiere **Android 7.0 o posterior** y un dispositivo ARM de 32 o 64 bits. Descarga y abre el archivo `Billeteo-1.1.0-beta.1.apk` desde tu teléfono. Si Android te lo pide, permite instalar desde la aplicación que descargó el archivo. El APK incluye todo lo necesario para abrir Billeteo sin Expo Go. [Descargar Android 1.1.0 beta 1](https://github.com/migppdev/billeteo/releases/tag/v1.1.0-beta.1)
+La beta requiere **Android 7.0 o posterior** y un dispositivo ARM de 32 o 64 bits. Descarga y abre el archivo `Billeteo-1.1.0-beta.2.apk` desde tu teléfono. Si Android te lo pide, permite instalar desde la aplicación que descargó el archivo. El APK incluye todo lo necesario para abrir Billeteo sin Expo Go. [Descargar Android 1.1.0 beta 2](https://github.com/migppdev/billeteo/releases/tag/v1.1.0-beta.2)
 
 ## Guardar y consultar billetes
 
