@@ -2,7 +2,7 @@
   "name": "billeteo",
   "description": "Cartera personal de billetes de transporte",
   "license": "0BSD",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",

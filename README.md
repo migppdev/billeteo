@@ -2,11 +2,11 @@
 
 Billeteo es una cartera personal de billetes de transporte. Guarda tus PDF en un calendario y abre con un toque el billete de hoy o el próximo.
 
-Esta primera beta está disponible para Android. El proyecto está desarrollado con Expo, React Native y TypeScript e incluye una vista web.
+La beta está disponible para Android. El proyecto está desarrollado con Expo, React Native y TypeScript e incluye una vista web.
 
 ## Instalar la beta
 
-La beta requiere **Android 7.0 o posterior** y un dispositivo ARM de 32 o 64 bits. Descarga y abre el archivo `Billeteo-1.0.0-release.apk` desde tu teléfono. Si Android te lo pide, permite instalar desde la aplicación que descargó el archivo. El APK incluye todo lo necesario para abrir Billeteo sin Expo Go. [Descargar Android Beta 1](https://github.com/migppdev/billeteo/releases/tag/v1.0.0-beta.1)
+La beta requiere **Android 7.0 o posterior** y un dispositivo ARM de 32 o 64 bits. Descarga y abre el archivo `Billeteo-1.1.0-beta.1.apk` desde tu teléfono. Si Android te lo pide, permite instalar desde la aplicación que descargó el archivo. El APK incluye todo lo necesario para abrir Billeteo sin Expo Go. [Descargar Android 1.1.0 beta 1](https://github.com/migppdev/billeteo/releases/tag/v1.1.0-beta.1)
 
 ## Guardar y consultar billetes
 
@@ -22,9 +22,9 @@ En **Más detalles** puedes añadir el trayecto, la hora, la compañía y el tip
 
 ### Compartir un PDF desde Android
 
-En una compilación nativa que incluya esta función, abre un PDF en Archivos u otra app de Android, toca **Compartir** y elige **Billeteo**. Revisa el nombre del archivo, elige la **Fecha del viaje** y pulsa **Guardar**. Billeteo mostrará los billetes de ese día.
+En Android, abre un PDF en Archivos u otra app de Android, toca **Compartir** y elige **Billeteo**. Revisa el nombre del archivo, elige la **Fecha del viaje** y pulsa **Guardar**. Billeteo mostrará los billetes de ese día.
 
-Para probar este flujo, recompila con `npx expo run:android` e instala la compilación en un dispositivo o emulador Android. La beta enlazada arriba y Expo Go carecen del filtro de Android de esta versión.
+Para probar este flujo, recompila con `npx expo run:android` e instala la compilación en un dispositivo o emulador Android. Puedes probarlo también instalando el APK de esta beta.
 
 ## Almacenamiento y privacidad
 
