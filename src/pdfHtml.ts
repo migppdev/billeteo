@@ -3,19 +3,20 @@ import { library, worker } from './pdfAssets.generated';
 const literal = (text: string) => JSON.stringify(text).replace(/</g, '\\u003c');
 export function pdfHtml(file: string) {
   return `<!doctype html>
-<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; font-src data: blob:; img-src data: blob:">
 <title>Billete en PDF</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f0f3f6;color:#15263b;font:16px system-ui}
-#bar{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;background:#fff;border-bottom:1px solid #e1e7e6}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#f0f3f6;color:#15263b;font:16px system-ui}
+#bar{flex:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px;background:#fff;border-bottom:1px solid #e1e7e6}
 button{color:#15263b;font:600 14px system-ui;background:#fff;border:1px solid #d5dfe6;border-radius:8px;min-height:44px;padding:0 10px}button:disabled{opacity:.42}
-#paper{overflow:auto;padding:8px;min-height:220px}canvas{display:block;margin:auto;background:#fff;box-shadow:0 2px 6px #0001}
+#paper{flex:1;min-height:0;overflow:auto;padding:8px;touch-action:pan-x pan-y}
+#page-box{position:relative;margin:0 auto;background:#fff;box-shadow:0 2px 6px #0001;overflow:hidden}canvas{position:absolute;display:block}
 p{text-align:center;padding:0 14px}
 </style>
 <body><div id="bar" hidden style="display:none">
 <button id="previous" type="button" aria-label="Página anterior">‹</button><span id="page" aria-live="polite"></span><button id="next" type="button" aria-label="Página siguiente">›</button>
-<button id="minus" type="button" aria-label="Reducir zoom">−</button><button id="plus" type="button" aria-label="Aumentar zoom">+</button>
+<button id="minus" type="button" aria-label="Reducir zoom">−</button><button id="plus" type="button" aria-label="Aumentar zoom">+</button><span id="zoom" aria-live="polite"></span>
 </div><div id="paper"><p role="status">Abriendo PDF…</p></div>
 <script type="module">
 const paper = document.querySelector('#paper');
@@ -34,44 +35,192 @@ async function openPdf() {
     const next = document.querySelector('#next');
     const plus = document.querySelector('#plus');
     const minus = document.querySelector('#minus');
+    const toolbar = document.querySelector('#bar');
+    const pageNumber = document.querySelector('#page');
+    const zoomLabel = document.querySelector('#zoom');
+    const pageBox = document.createElement('div');
+    pageBox.id = 'page-box';
+    pageBox.setAttribute('role', 'img');
+    const maxZoom = 8;
+    const overscan = 128;
+    const pixelBudget = 8_000_000;
     let number = 1;
     let zoom = 1;
-    let generation = 0;
-    async function renderPage() {
-      const current = ++generation;
-      previous.disabled = number <= 1;
-      next.disabled = number >= pdf.numPages;
-      plus.disabled = zoom >= 2.5;
-      minus.disabled = zoom <= 1;
-      document.querySelector('#page').textContent = number + ' / ' + pdf.numPages;
-      const page = await pdf.getPage(number);
-      const original = page.getViewport({ scale: 1 });
-      const display = Math.max(220, paper.clientWidth - 16) * zoom;
-      const ratio = Math.min(3, Math.max(1.75, devicePixelRatio));
-      const scale = Math.min(display * ratio / original.width, 4200 / Math.max(original.height, original.width));
-      const viewport = page.getViewport({ scale });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      canvas.style.width = display + 'px';
-      canvas.setAttribute('role', 'img');
-      canvas.setAttribute('aria-label', 'Página ' + number + ' de ' + pdf.numPages);
-      await page.render({ canvas, viewport }).promise;
-      if (current === generation) {
-        paper.textContent = '';
-        paper.appendChild(canvas);
-      }
+    let page;
+    let displayScale = 1;
+    let width = 0;
+    let height = 0;
+    let frame = 0;
+    let pending;
+    let painted;
+    let pinch;
+
+    function visibleArea() {
+      const area = paper.getBoundingClientRect();
+      const bounds = pageBox.getBoundingClientRect();
+      return {
+        left: Math.max(0, Math.floor(area.left - bounds.left)),
+        top: Math.max(0, Math.floor(area.top - bounds.top)),
+        right: Math.min(width, Math.ceil(area.left + paper.clientWidth - bounds.left)),
+        bottom: Math.min(height, Math.ceil(area.top + paper.clientHeight - bounds.top)),
+      };
     }
+
+    function contains(region, visible) {
+      return region && region.left <= visible.left && region.top <= visible.top &&
+        region.right >= visible.right && region.bottom >= visible.bottom;
+    }
+
+    function renderVisible() {
+      frame = 0;
+      if (!page) return;
+      const visible = visibleArea();
+      if (visible.right <= visible.left || visible.bottom <= visible.top ||
+        contains(pending?.region, visible) || contains(painted, visible)) return;
+
+      pending?.task.cancel();
+      const region = {
+        left: Math.max(0, visible.left - overscan),
+        top: Math.max(0, visible.top - overscan),
+        right: Math.min(width, visible.right + overscan),
+        bottom: Math.min(height, visible.bottom + overscan),
+      };
+      const boxWidth = region.right - region.left;
+      const boxHeight = region.bottom - region.top;
+      // Render the visible area at screen resolution, without allocating a canvas for the whole zoomed page.
+      const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(pixelBudget / (boxWidth * boxHeight)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(boxWidth * ratio);
+      canvas.height = Math.ceil(boxHeight * ratio);
+      canvas.style.left = region.left + 'px';
+      canvas.style.top = region.top + 'px';
+      canvas.style.width = boxWidth + 'px';
+      canvas.style.height = boxHeight + 'px';
+      canvas.setAttribute('aria-hidden', 'true');
+      const task = page.render({
+        canvas,
+        viewport: page.getViewport({ scale: displayScale * ratio }),
+        transform: [1, 0, 0, 1, -region.left * ratio, -region.top * ratio],
+      });
+      const request = { task, region };
+      pending = request;
+      task.promise.then(() => {
+        if (pending !== request) return;
+        pending = undefined;
+        painted = region;
+        pageBox.replaceChildren(canvas);
+        scheduleRender();
+      }).catch(() => {
+        if (pending !== request) return;
+        pending = undefined;
+        showError();
+      });
+    }
+
+    function scheduleRender() {
+      if (!frame) frame = requestAnimationFrame(renderVisible);
+    }
+
+    function layout(anchor) {
+      if (!page) return;
+      const original = page.getViewport({ scale: 1 });
+      displayScale = Math.max(1, paper.clientWidth - 16) * zoom / original.width;
+      const viewport = page.getViewport({ scale: displayScale });
+      width = Math.ceil(viewport.width);
+      height = Math.ceil(viewport.height);
+      pageBox.style.width = width + 'px';
+      pageBox.style.height = height + 'px';
+      pending?.task.cancel();
+      pending = undefined;
+      painted = undefined;
+      pageBox.replaceChildren();
+      if (anchor) {
+        const bounds = pageBox.getBoundingClientRect();
+        paper.scrollLeft += bounds.left + anchor.x * displayScale - anchor.screenX;
+        paper.scrollTop += bounds.top + anchor.y * displayScale - anchor.screenY;
+      }
+      scheduleRender();
+    }
+
     function showError() {
+      page = undefined;
+      pending?.task.cancel();
+      pending = undefined;
       paper.innerHTML = '<p role="alert">No se pudo mostrar el PDF. Usa el botón de compartir o descargar para abrir el original.</p>';
     }
-    previous.onclick = () => { if (number > 1) { number--; renderPage().catch(showError); } };
-    next.onclick = () => { if (number < pdf.numPages) { number++; renderPage().catch(showError); } };
-    plus.onclick = () => { zoom = Math.min(2.5, zoom + .5); renderPage().catch(showError); };
-    minus.onclick = () => { zoom = Math.max(1, zoom - .5); renderPage().catch(showError); };
-    await renderPage();
-    document.querySelector('#bar').style.display = 'flex';
-    window.addEventListener('resize', () => renderPage().catch(showError));
+
+    async function openPage(target) {
+      number = target;
+      page = undefined;
+      pending?.task.cancel();
+      pending = undefined;
+      previous.disabled = number <= 1;
+      next.disabled = number >= pdf.numPages;
+      pageNumber.textContent = number + ' / ' + pdf.numPages;
+      const loaded = await pdf.getPage(target);
+      if (number !== target) return;
+      page = loaded;
+      pageBox.setAttribute('aria-label', 'Página ' + number + ' de ' + pdf.numPages);
+      paper.replaceChildren(pageBox);
+      paper.scrollTo(0, 0);
+      layout();
+    }
+
+    function pointOnPage(screenX, screenY) {
+      const bounds = pageBox.getBoundingClientRect();
+      return { x: (screenX - bounds.left) / displayScale, y: (screenY - bounds.top) / displayScale, screenX, screenY };
+    }
+
+    function centerPoint() {
+      const bounds = paper.getBoundingClientRect();
+      return pointOnPage(bounds.left + paper.clientWidth / 2, bounds.top + paper.clientHeight / 2);
+    }
+
+    function setZoom(value, anchor) {
+      if (!page) return;
+      const nextZoom = Math.max(1, Math.min(maxZoom, value));
+      if (nextZoom !== zoom) {
+        zoom = nextZoom;
+        layout(anchor);
+      }
+      plus.disabled = zoom >= maxZoom;
+      minus.disabled = zoom <= 1;
+      zoomLabel.textContent = Math.round(zoom * 100) + ' %';
+    }
+
+    function gesture(touches) {
+      const [a, b] = touches;
+      return {
+        distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        screenX: (a.clientX + b.clientX) / 2,
+        screenY: (a.clientY + b.clientY) / 2,
+      };
+    }
+
+    paper.addEventListener('touchstart', event => {
+      if (!page || event.touches.length !== 2) return;
+      const { distance, screenX, screenY } = gesture(event.touches);
+      if (distance) pinch = { distance, zoom, anchor: pointOnPage(screenX, screenY) };
+    }, { passive: true });
+    paper.addEventListener('touchmove', event => {
+      if (!pinch || event.touches.length !== 2) return;
+      if (event.cancelable) event.preventDefault();
+      const { distance, screenX, screenY } = gesture(event.touches);
+      setZoom(pinch.zoom * distance / pinch.distance, { ...pinch.anchor, screenX, screenY });
+    }, { passive: false });
+    paper.addEventListener('touchend', () => { pinch = undefined; });
+    paper.addEventListener('touchcancel', () => { pinch = undefined; });
+    paper.addEventListener('scroll', scheduleRender, { passive: true });
+
+    previous.onclick = () => { if (number > 1) openPage(number - 1).catch(showError); };
+    next.onclick = () => { if (number < pdf.numPages) openPage(number + 1).catch(showError); };
+    plus.onclick = () => setZoom(zoom * 1.5, centerPoint());
+    minus.onclick = () => setZoom(zoom / 1.5, centerPoint());
+    toolbar.hidden = false;
+    toolbar.style.display = 'flex';
+    await openPage(1);
+    setZoom(1);
+    window.addEventListener('resize', () => layout(centerPoint()));
   } catch {
     paper.innerHTML = '<p role="alert">No se pudo mostrar el PDF. Usa el botón de compartir o descargar para abrir el original.</p>';
   }

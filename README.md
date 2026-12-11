@@ -14,7 +14,7 @@ La beta requiere **Android 7.0 o posterior** y un dispositivo ARM de 32 o 64 bit
 2. Elige el archivo y pulsa **Guardar**. La app usa el día seleccionado y toma el nombre del archivo si dejas vacío el campo de nombre.
 3. Toca cualquier fecha para consultar sus billetes. Puedes guardar varios en un día, por ejemplo, ida y vuelta.
 
-En **Más detalles** puedes añadir el trayecto, la hora, la compañía y el tipo de transporte. Desde **Mis billetes** puedes buscar un viaje. Al abrir un billete puedes consultar el PDF, compartirlo o editar sus datos.
+En **Más detalles** puedes añadir el trayecto, la hora, la compañía y el tipo de transporte. Desde **Mis billetes** puedes buscar un viaje. Al abrir un billete puedes consultar el PDF, compartirlo o editar sus datos. Para mostrar un QR pequeño, pellizca o pulsa **+** y desplázate hasta el código. El visor vuelve a dibujar la zona ampliada hasta el 800 %.
 
 <img src="docs/calendario.png" alt="Vista web en pantalla móvil con el billete de ejemplo destacado y el calendario de Billeteo" width="300">
 
