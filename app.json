@@ -28,7 +28,9 @@
     "plugins": [
       "expo-font",
       "@react-native-community/datetimepicker",
-      "expo-sharing",
+      ["expo-sharing", {
+        "android": { "enabled": true, "singleShareMimeTypes": ["application/pdf"] }
+      }],
       "expo-asset"
     ]
   }

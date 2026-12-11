@@ -14,10 +14,11 @@ import TicketCard from './src/TicketCard';
 import TicketEditor from './src/TicketEditor';
 import { byTravelDate, capitalize, dateKey, dayLabel, examples, parseDate, ticketTitle, type Ticket as TravelTicket, type TicketFields } from './src/model';
 import { deleteTicket, examplesHidden, exportPdf, hideExamples, loadTickets, readPdf, saveTicket } from './src/storage';
+import { discardSharedPdf, useSharedPdf } from './src/useSharedPdf';
 import { Button, color, Copy, IconButton, Pill } from './src/ui';
 
 type Tab = 'calendar' | 'wallet';
-type Sheet = { type: 'edit'; asset?: DocumentPickerAsset; ticket?: TravelTicket }
+type Sheet = { type: 'edit'; asset?: DocumentPickerAsset; ticket?: TravelTicket; shared?: true }
   | { type: 'detail' | 'delete'; ticket: TravelTicket };
 
 function PdfContent({ ticket }: { ticket: TravelTicket }) {
@@ -77,7 +78,9 @@ function Wallet() {
   const [sheetMessage, setSheetMessage] = useState('');
   const [query, setQuery] = useState('');
   const [deleting, setDeleting] = useState(false);
-  const picking = useRef(false);
+  const [picking, setPicking] = useState(false);
+  const saving = useRef(false);
+  const { pending, takeNext, error: sharedError } = useSharedPdf();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const boardY = useRef(0);
   const agendaY = useRef(0);
@@ -97,6 +100,20 @@ function Wallet() {
     const timer = setInterval(refresh, 60_000);
     return () => { subscription.remove(); clearInterval(timer); };
   }, []);
+
+  useEffect(() => {
+    if (pending && loaded && ready && !sheet && !picking) {
+      setSheetMessage('');
+      setEditorExpanded(false);
+      setMessage('');
+      setSheet({ type: 'edit', asset: pending, shared: true });
+      takeNext();
+    }
+  }, [pending, loaded, ready, sheet, picking, takeNext]);
+
+  useEffect(() => {
+    if (sharedError) setMessage(sharedError.message);
+  }, [sharedError]);
 
   const available = useMemo(() => [...tickets, ...(demo ? examples(parseDate(today)) : [])].sort(byTravelDate), [tickets, demo, today]);
   const counts = useMemo(() => {
@@ -122,6 +139,8 @@ function Wallet() {
   }
 
   function show(next: Sheet | null) {
+    if (saving.current) return;
+    if (sheet?.type === 'edit' && sheet.shared && sheet.asset) discardSharedPdf(sheet.asset);
     setSheetMessage('');
     setEditorExpanded(false);
     setSheet(next);
@@ -138,8 +157,8 @@ function Wallet() {
     }
   }
   async function pick() {
-    if (picking.current) return;
-    picking.current = true;
+    if (picking) return;
+    setPicking(true);
     setMessage('');
     try {
       const result = await getDocumentAsync({ type: 'application/pdf', multiple: false, copyToCacheDirectory: true });
@@ -149,15 +168,20 @@ function Wallet() {
     } catch {
       setMessage('No se pudo seleccionar el archivo. Vuelve a intentarlo.');
     } finally {
-      picking.current = false;
+      setPicking(false);
     }
   }
   async function persist(fields: TicketFields) {
-    if (sheet?.type !== 'edit') return;
+    if (sheet?.type !== 'edit' || saving.current) return;
     const updated = {
       ...fields, id: sheet.ticket?.id || randomUUID(), fileName: sheet.asset?.name || sheet.ticket?.fileName || 'billete.pdf',
     };
-    await saveTicket(updated, sheet.asset);
+    saving.current = true;
+    try {
+      await saveTicket(updated, sheet.asset);
+    } finally {
+      saving.current = false;
+    }
     setTickets(current => [...current.filter(t => t.id !== updated.id), updated]);
     if (demo) {
       setDemo(false);

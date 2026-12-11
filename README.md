@@ -20,6 +20,12 @@ En **Más detalles** puedes añadir el trayecto, la hora, la compañía y el tip
 
 *Vista web a tamaño móvil con billetes de ejemplo.*
 
+### Compartir un PDF desde Android
+
+En una compilación nativa que incluya esta función, abre un PDF en Archivos u otra app de Android, toca **Compartir** y elige **Billeteo**. Revisa el nombre del archivo, elige la **Fecha del viaje** y pulsa **Guardar**. Billeteo mostrará los billetes de ese día.
+
+Para probar este flujo, recompila con `npx expo run:android` e instala la compilación en un dispositivo o emulador Android. La beta enlazada arriba y Expo Go carecen del filtro de Android de esta versión.
+
 ## Almacenamiento y privacidad
 
 Billeteo guarda los PDF y sus datos en el dispositivo. En la vista web usa el almacenamiento del navegador. La app funciona sin una cuenta propia y, en el móvil, puedes consultar los PDF guardados sin conexión. Si desinstalas la app o borras sus datos, puedes perder los billetes guardados.
